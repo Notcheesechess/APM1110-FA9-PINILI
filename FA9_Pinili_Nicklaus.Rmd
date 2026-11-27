@@ -1,0 +1,341 @@
+---
+title: "FA9_PINILI"
+author: "Nicklaus Vincent M. Pinili"
+date: "2026-11-27"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+
+# Will always show 4 significant digits.
+options(digits = 4)
+```
+# Part 1: Stochastic Independence
+
+I am using simulated data. X follows a discrete uniform distribution
+with parameters a = 0 and b = 2, so it can be 0, 1, or 2, each with a
+probability of 1/3. Y follows a discrete uniform distribution with
+parameters a = 0 and b = 3 so it can be 0, 1, 2, or 3, each with a
+probability of 1/4. I generated 10000 observations of each variable
+separately using sample() since bigger number gives a steadier result
+
+```{r part1}
+# 420 will now always be ran, and then below Generate 10,000 observations
+#are made for x and y, repeats are allowed and equal chances
+set.seed(420)
+
+X <- sample(0:2, size = 10000, replace = TRUE)
+Y <- sample(0:3, size = 10000, replace = TRUE)
+
+cat("Description of the Variables\n")
+cat("X can take values 0, 1, and 2.\n")
+cat("X will follow a discrete uniform distribution,with each value having a probability of 1/3.\n")
+cat("Y can take values 0, 1, 2, and 3.\n")
+cat("Y will also follow a discrete uniform distribution, with each value having a probability of 1/4.\n")
+cat("both Variables were generated independently.\n\n")
+
+# egg will be the correlation or relationship between X and Y
+egg <- cor(X, Y)
+
+cat("Correlation between X and Y:", egg, "\n\n")
+
+# Now we create a scatter plot to examine their relationship.Because of
+#the fact there is 10,000 points in a plot and there are repeats,
+#jitter is used spread out the stacked points a little so we can see them.
+#if high X usually came with high Y, the bottom left and top right groups 
+#would be fuller
+
+plot(jitter(X), jitter(Y),
+     main = "Relationship between X and Y",
+     xlab = "Values of X",
+     ylab = "Values of Y",
+     pch = 16,
+     col = "blue")
+
+# sandwich will represent how many times each pair happened, then the 
+#factor code means every value gets its row or column, even if it
+#never appeared.
+
+sandwich <- table(
+  X = factor(X, levels = 0:2),
+  Y = factor(Y, levels = 0:3)
+)
+
+joint_pmf <- prop.table(sandwich)
+
+cat("Joint Probability Mass Function:\n")
+print(joint_pmf)
+
+# then we get the marginal probability mass functions.
+marginal_X <- prop.table(margin.table(sandwich, 1))
+marginal_Y <- prop.table(margin.table(sandwich, 2))
+
+cat("\nMarginal PMF of X:\n")
+print(marginal_X)
+
+cat("\nMarginal PMF of Y:\n")
+print(marginal_Y)
+
+# below just multiplies each X probability by each Y probability, This is
+#what the joint probabilities would be if X and Y were independent
+expected_joint <- outer(marginal_X, marginal_Y)
+
+cat("\nProduct of the Marginal PMFs:\n")
+print(expected_joint)
+
+# Now we compare the joint PMF with the product of the marginals by doing box minus box, the values near 0 would mean a close match.
+difference <- joint_pmf - expected_joint
+
+cat("\nDifference between the Joint PMF and",
+    "the Product of Marginal PMFs:\n")
+print(difference)
+
+# removes the negative signs, then gets the biggest gap difference.
+max_difference <- max(abs(difference))
+
+cat("\nLargest Absolute Difference:", max_difference, "\n")
+
+cat("\nInterpretation:\n")
+cat("Factorization criterion: f(x, y) = fX(x) * fY(y)\n")
+cat("The correlation between X and Y is", egg, "\n")
+
+if (max_difference < 0.02) {
+  cat("The joint PMF is close to the product of the",
+      "marginal PMFs.\n")
+  cat("This supports the conclusion that X and Y",
+      "are independent.\n")
+} else {
+  cat("The joint PMF differs from the product of the",
+      "marginal PMFs.\n")
+  cat("The simulated results do not closely match",
+      "the factorization criterion.\n")
+}
+```
+ So correlation is close to 0, so theres little to no linear relationship
+between X and Y. Each value in the joint PMF is close to the product of its
+marginal probabilities, and the largest difference is below 0.02. This
+satisfies the factorization criterion approximately so the results support that X and Y are independent. The small differences come from random variation in the simulated seed.
+
+# Part 2: Sums of Independent Random Variables
+
+```{r part2}
+# Same seed so the results can be reproduced.
+set.seed(420)
+
+# X follows a Poisson distribution with lambda = 3
+#same with Y but with lambda = 5 instead
+lambda_X <- 3
+lambda_Y <- 5
+n <- 10000
+
+# now we replace the x and y from part 1 by generating X and Y 
+#separately, this makes them independent.
+# (This replaces the X and Y from Part 1.)
+X <- rpois(n, lambda_X)
+Y <- rpois(n, lambda_Y)
+
+#sum
+S <- X + Y
+
+cat("X ~ Poisson(", lambda_X, ")\n", sep = "")
+cat("Y ~ Poisson(", lambda_Y, ")\n", sep = "")
+cat("Observations generated for each variable:", n, "\n\n")
+
+# this just gets the amount of times S shows up, and what probability it
+#would have
+values <- 0:max(S)
+simulated_pmf <- as.numeric(table(factor(S, levels = values))) / n
+theoretical_pmf <- dpois(values, lambda_X + lambda_Y)
+
+# The blue bars show my results and the red dots show the expected values.so
+#if the dots sit near the tops of the bars my simulation matches the theory
+bars <- barplot(simulated_pmf,
+                names.arg = values,
+                ylim = c(0, max(simulated_pmf, theoretical_pmf) * 1.2),
+                main = "Distribution of S = X + Y",
+                xlab = "Values of S",
+                ylab = "Probability",
+                col = "lightblue")
+points(bars, theoretical_pmf, pch = 16, col = "red")
+legend("topright",
+       legend = c("Simulated", "Theoretical"),
+       pch = c(15, 16),
+       col = c("lightblue", "red"))
+
+# egg is theoretical: E(S) = E(X) + E(Y) and Var(S) = Var(X) + Var(Y).for
+#a Poisson variable, the mean and variance both equal lambda.
+egg_mean <- lambda_X + lambda_Y
+egg_var <- lambda_X + lambda_Y
+
+# sandwich is simulated.
+sandwich_mean <- mean(S)
+sandwich_var <- var(S)
+
+comparison <- data.frame(
+  Measure = c("Expected Value", "Variance"),
+  Theoretical = c(egg_mean, egg_var),
+  Simulated = c(sandwich_mean, sandwich_var)
+)
+comparison$Difference <- abs(comparison$Theoretical - comparison$Simulated)
+
+cat("Comparison of Theoretical and Simulated Results of S:\n")
+print(comparison, row.names = FALSE)
+
+cat("\nInterpretation:\n")
+cat("Theoretical E(S) =", egg_mean, "and simulated E(S) =", sandwich_mean, "\n")
+cat("Theoretical Var(S) =", egg_var, "and simulated Var(S) =", sandwich_var, "\n")
+
+if (all(comparison$Difference / comparison$Theoretical < 0.05)) {
+  cat("The simulated values are close to the theoretical values.\n")
+  cat("This supports that E(S) = E(X) + E(Y), and that",
+      "Var(S) = Var(X) + Var(Y) for independent variables.\n")
+  cat("In theory, S also follows a Poisson distribution with lambda =",
+      egg_mean, "\n")
+} else {
+  cat("The simulated values are not close to the theoretical values.\n")
+}
+```
+
+The histogram shows that S has one peak around 7 and 8, with a somewhat
+longer tail to the right. The red dots are very close to the tops of the
+bars, so the simulated probabilities match the Poisson distribution with
+lambda = 8. The simulated mean was 8.025 and the simulated variance was
+7.975 (compared with the theoretical value of 8 for both) The differences
+are small (about 0.025 each). These results support that
+E(S) = E(X) + E(Y), and that Var(S) = Var(X) + Var(Y) when X and Y are
+independent.
+
+# Part 3: Conditional Distributions - Discrete Case
+
+```{r part3}
+set.seed(420)
+n <- 10000
+
+# Y and Z are generated separately, then we use Y with z to make X
+Y <- rbinom(n, size = 2, prob = 0.5)
+Z <- rbinom(n, size = 2, prob = 0.5)
+X <- Y + Z
+
+# egg_joint is the joint probability distribution of X and Y.
+egg_joint <- prop.table(table(
+  X = factor(X, levels = 0:4),
+  Y = factor(Y, levels = 0:2)
+))
+
+cat("Joint Probability Distribution of X and Y:\n")
+print(egg_joint)
+
+# Marginal distributions: add up across the other variable.
+marginal_X <- margin.table(egg_joint, 1)
+marginal_Y <- margin.table(egg_joint, 2)
+
+cat("\nMarginal Distribution of X:\n")
+print(marginal_X)
+
+cat("\nMarginal Distribution of Y:\n")
+print(marginal_Y)
+
+# I take only the results where Y = 1, then we divide by the probability
+#of Y = 1 so the new probabilities add up to 1. sandwich_conditional is 
+#just the name of the box that stores the answer
+y_value <- 1
+sandwich_conditional <- egg_joint[, as.character(y_value)] /
+  as.numeric(marginal_Y[as.character(y_value)])
+
+cat("\nConditional Distribution of X given Y =", y_value, ":\n")
+print(sandwich_conditional)
+cat("Total of the conditional probabilities:",
+    sum(sandwich_conditional), "\n\n")
+
+# Compare X before and after knowing Y.
+comparison_X <- data.frame(
+  x = 0:4,
+  Marginal = as.numeric(marginal_X),
+  Conditional = as.numeric(sandwich_conditional)
+)
+
+cat("Comparison of the Marginal and Conditional Distributions of X:\n")
+print(comparison_X, row.names = FALSE)
+
+barplot(rbind(comparison_X$Marginal, comparison_X$Conditional),
+        beside = TRUE,
+        names.arg = comparison_X$x,
+        ylim = c(0, max(comparison_X$Conditional) * 1.3),
+        main = "Distribution of X Before and After Knowing Y = 1",
+        xlab = "Values of X",
+        ylab = "Probability",
+        col = c("lightblue", "pink"))
+legend("topright",
+       legend = c("Marginal of X", "X given Y = 1"),
+       fill = c("lightblue", "pink"))
+
+cat("\nInterpretation:\n")
+cat("When Y = 1, X = 1 + Z, so X can only be 1, 2, or 3.\n")
+cat("The values 0 and 4 are no longer possible.\n")
+cat("The distribution of X changes when conditioned on Y = 1,",
+    "so X and Y are dependent.\n")
+```
+
+# Part 4: Conditional Distributions - Continuous Case
+
+```{r part4}
+set.seed(420)
+n <- 10000
+
+# finally, i simulated bivariate continuous data with Y ~ Normal(50, 10) and
+# X | Y = y ~ Normal(20 + 0.6 * y, 5). Y is generated first with mean 50 and SD
+#10, so X is generated depending on Y so they are paired again instead of 
+#being independent. I used density() to estimate the marginal density curves 
+#for X and Y separately, a scatter plott to see their joint spread together,
+#and then empirical conditioning, to see on a slice where Y is between 58 and 
+#60 to see how X's distribution gets smaller and gets narrower when we know Y 
+#is in the range.
+
+Y <- rnorm(n, mean = 50, sd = 10)
+X <- rnorm(n, mean = 20 + 0.6 * Y, sd = 5)
+
+cat("Description of Continuous Variables:\n")
+cat("Y ~ Normal(mean = 50, sd = 10)\n")
+cat("X | Y = y ~ Normal(mean = 20 + 0.6 * y, sd = 5)\n")
+cat("Sample correlation between X and Y:", cor(X, Y), "\n")
+cat("Mean and SD of X:", mean(X), sd(X), "\n")
+cat("Mean and SD of Y:", mean(Y), sd(Y), "\n\n")
+
+marginal_X <- density(X)
+marginal_Y <- density(Y)
+
+par(mfrow = c(1, 3))
+plot(marginal_X, main = "Marginal Density of X", xlab = "X", col = "blue", lwd = 2)
+plot(marginal_Y, main = "Marginal Density of Y", xlab = "Y", col = "darkgreen", lwd = 2)
+plot(Y, X, pch = 16, cex = 0.4, col = rgb(0, 0, 1, 0.2),
+     main = "Joint Distribution (X vs Y)", xlab = "Y", ylab = "X")
+par(mfrow = c(1, 1))
+
+# Empirical conditional distribution of X given Y in [58, 62] (around y = 60)
+y_low <- 58
+y_high <- 62
+cond_idx <- which(Y >= y_low & Y <= y_high)
+sandwich_cond_X <- X[cond_idx]
+
+cat("Conditional sample size (58 <= Y <= 62):", length(sandwich_cond_X), "\n")
+cat("Marginal Mean of X:", mean(X), "| Conditional Mean of X:", mean(sandwich_cond_X), "\n")
+cat("Marginal SD of X:", sd(X), "| Conditional SD of X:", sd(sandwich_cond_X), "\n")
+
+egg_cond_density <- density(sandwich_cond_X)
+
+plot(marginal_X,
+     main = "Marginal vs. Conditional Density of X (Given 58 <= Y <= 62)",
+     xlab = "X",
+     ylab = "Density",
+     col = "blue",
+     lwd = 2,
+     ylim = c(0, max(max(marginal_X$y), max(egg_cond_density$y)) * 1.15))
+lines(egg_cond_density, col = "red", lwd = 2)
+abline(v = mean(X), col = "blue", lty = 2)
+abline(v = mean(sandwich_cond_X), col = "red", lty = 2)
+legend("topleft",
+       legend = c("Marginal f_X(x)", "Conditional f_{X|Y}(x | 58 <= Y <= 62)"),
+       col = c("blue", "red"),
+       lwd = 2)
+```
